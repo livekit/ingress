@@ -639,8 +639,12 @@ func (e *Output) observeLatency(buffer *gst.Buffer) {
 		return
 	}
 
-	ts, ok := gstutil.ReferenceTimestamp(buffer, e.latencyCaps)
-	if !ok || ts == 0 || ts == gst.ClockTimeNone {
+	meta := buffer.GetReferenceTimestampMeta(e.latencyCaps)
+	if meta == nil {
+		return
+	}
+	ts := meta.GetTimestamp()
+	if ts == 0 || ts == gst.ClockTimeNone {
 		return
 	}
 	ingestedAt := time.Unix(0, int64(ts))

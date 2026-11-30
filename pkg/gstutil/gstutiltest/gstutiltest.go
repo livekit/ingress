@@ -32,11 +32,6 @@ package gstutiltest
 //   const GValue *v = st ? gst_structure_get_value(st, "section") : NULL;
 //   return v ? GST_MINI_OBJECT_REFCOUNT_VALUE(g_value_get_boxed(v)) : -1;
 // }
-//
-// static gint probe_event_refcount(GstPadProbeInfo *info) {
-//   GstEvent *ev = GST_PAD_PROBE_INFO_EVENT(info);
-//   return ev ? GST_MINI_OBJECT_REFCOUNT_VALUE(ev) : -1;
-// }
 import "C"
 
 import (
@@ -65,10 +60,4 @@ func SectionRefCount(event *gst.Event) int {
 	n := C.section_refcount((*C.GstEvent)(gst.UnsafeEventToGlibNone(event)))
 	runtime.KeepAlive(event)
 	return int(n)
-}
-
-// ProbeEventRefCount returns the reference count of the event a pad probe is called with,
-// or -1 when the probe has no event.
-func ProbeEventRefCount(info *gst.PadProbeInfo) int {
-	return int(C.probe_event_refcount((*C.GstPadProbeInfo)(gst.UnsafePadProbeInfoToGlibNone(info))))
 }

@@ -17,6 +17,7 @@ package gstutil
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/go-gst/go-glib/pkg/glib/v2"
 	"github.com/go-gst/go-gst/pkg/gst"
@@ -123,4 +124,12 @@ func SourceName(msg *gst.Message) string {
 		return src.GetName()
 	}
 	return ""
+}
+
+// DurationOf converts a clock time to a duration, or false for GST_CLOCK_TIME_NONE.
+func DurationOf(t gst.ClockTime) (time.Duration, bool) {
+	if t == gst.ClockTimeNone {
+		return 0, false
+	}
+	return time.Duration(t), true
 }
