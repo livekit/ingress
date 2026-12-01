@@ -291,7 +291,7 @@ func (i *Input) addStatsCollectionProbe(kind types.StreamKind) {
 				var lastAttached time.Time
 
 				pad.AddProbe(gst.PadProbeTypeBuffer, func(_ gst.Pad, info *gst.PadProbeInfo) gst.PadProbeReturn {
-					buffer := gstutil.ProbeBuffer(info)
+					buffer := info.GetBuffer()
 					if buffer == nil {
 						return gst.PadProbeOK
 					}
@@ -303,8 +303,8 @@ func (i *Input) addStatsCollectionProbe(kind types.StreamKind) {
 
 					// mark the packet with the current time to be able to calculate packet processing latency at output stage
 					now := time.Now()
-					if now.Sub(lastAttached) >= latencySampleInterval && gstutil.BufferIsWritable(buffer) {
-						gstutil.AddReferenceTimestamp(buffer, i.latencyCaps, gst.ClockTime(uint64(now.UnixNano())))
+					if now.Sub(lastAttached) >= latencySampleInterval && buffer.IsWritable() {
+						buffer.AddReferenceTimestampMeta(i.latencyCaps, gst.ClockTime(uint64(now.UnixNano())), 0)
 						lastAttached = now
 					}
 

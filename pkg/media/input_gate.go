@@ -104,7 +104,7 @@ func (i *Input) addGateProbe(pad gst.Pad, padName string, state *padTimingState)
 
 func (i *Input) addSegmentEventProbe(pad gst.Pad, padName string, state *padTimingState) {
 	pad.AddProbe(gst.PadProbeTypeEventDownstream, func(_ gst.Pad, info *gst.PadProbeInfo) gst.PadProbeReturn {
-		event := gstutil.ProbeEvent(info)
+		event := info.GetEvent()
 		if event == nil || event.GetType() != gst.EventSegment {
 			return gst.PadProbeOK
 		}
@@ -226,7 +226,7 @@ func extractBufferTiming(info *gst.PadProbeInfo, state *padTimingState) (ok bool
 	if info == nil {
 		return
 	}
-	buffer := gstutil.ProbeBuffer(info)
+	buffer := info.GetBuffer()
 	if buffer == nil {
 		return
 	}

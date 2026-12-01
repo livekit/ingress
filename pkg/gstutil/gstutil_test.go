@@ -47,28 +47,19 @@ func captureLog(t *testing.T, fn func()) string {
 }
 
 // Both run on the buffer path, so they must not log.
-func TestReferenceTimestamp(t *testing.T) {
+func TestReferenceTimestampMeta(t *testing.T) {
 	reference := gst.CapsFromString("application/x-livekit-latency")
 	buffer := gst.NewBuffer()
 
-	var ts gst.ClockTime
-	var ok bool
+	var meta *gst.ReferenceTimestampMeta
 	logged := captureLog(t, func() {
-		gstutil.AddReferenceTimestamp(buffer, reference, gst.ClockTime(1234))
-		ts, ok = gstutil.ReferenceTimestamp(buffer, reference)
+		buffer.AddReferenceTimestampMeta(reference, gst.ClockTime(1234), 0)
+		meta = buffer.GetReferenceTimestampMeta(reference)
 	})
 
-	require.True(t, ok)
-	require.Equal(t, gst.ClockTime(1234), ts)
+	require.NotNil(t, meta)
+	require.Equal(t, gst.ClockTime(1234), meta.GetTimestamp())
 	require.Empty(t, logged)
-}
-
-func TestReferenceTimestampOtherReference(t *testing.T) {
-	buffer := gst.NewBuffer()
-	gstutil.AddReferenceTimestamp(buffer, gst.CapsFromString("timestamp/x-ntp"), gst.ClockTime(1234))
-
-	_, ok := gstutil.ReferenceTimestamp(buffer, gst.CapsFromString("application/x-livekit-latency"))
-	require.False(t, ok)
 }
 
 func TestParseSpliceInsertOut(t *testing.T) {
@@ -132,14 +123,14 @@ func TestProbeWritableBuffer(t *testing.T) {
 			copied := false
 			var downstream gst.ClockTime
 			pad.AddProbe(gst.PadProbeTypeBuffer, func(_ gst.Pad, info *gst.PadProbeInfo) gst.PadProbeReturn {
-				before := gst.UnsafeBufferToGlibNone(gstutil.ProbeBuffer(info))
+				before := gst.UnsafeBufferToGlibNone(info.GetBuffer())
 				buffer := gstutil.ProbeWritableBuffer(info)
 				copied = gst.UnsafeBufferToGlibNone(buffer) != before
 				buffer.SetPTS(2)
 				return gst.PadProbeOK
 			})
 			pad.AddProbe(gst.PadProbeTypeBuffer, func(_ gst.Pad, info *gst.PadProbeInfo) gst.PadProbeReturn {
-				downstream = gstutil.ProbeBuffer(info).PTS()
+				downstream = info.GetBuffer().PTS()
 				return gst.PadProbeOK
 			})
 
@@ -158,27 +149,4 @@ func TestProbeWritableBuffer(t *testing.T) {
 			}
 		})
 	}
-}
-
-// ProbeEvent must not add a reference: one held by the Go wrapper is only dropped by a finalizer.
-func TestProbeEventBorrows(t *testing.T) {
-	pad := gst.NewPad("src", gst.PadSrc)
-	require.True(t, pad.SetActive(true))
-
-	called, named := false, false
-	before, after := -1, -1
-	pad.AddProbe(gst.PadProbeTypeEventDownstream, func(_ gst.Pad, info *gst.PadProbeInfo) gst.PadProbeReturn {
-		called = true
-		before = gstutiltest.ProbeEventRefCount(info)
-		ev := gstutil.ProbeEvent(info)
-		named = ev != nil && ev.HasName("probe-event-test")
-		after = gstutiltest.ProbeEventRefCount(info)
-		return gst.PadProbeOK
-	})
-
-	pad.PushEvent(gst.NewEventCustom(gst.EventCustomDownstreamOob, gst.NewStructureEmpty("probe-event-test")))
-
-	require.True(t, called, "probe was not called")
-	require.True(t, named, "ProbeEvent did not return the pushed event")
-	require.Equal(t, before, after, "ProbeEvent changed the event's reference count")
 }

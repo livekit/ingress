@@ -52,8 +52,8 @@ github.com/gammazero/deque v1.2.3 h1:UZao0xTRHDtTPyOqRFPDqDWeyuc4NHds5v8W+I1Ms98
 github.com/gammazero/deque v1.2.3/go.mod h1:b0Hd32YGkBkCvq+lAX5i2bKhsBc9AJNZvv4vqNqsvJc=
 github.com/go-gst/go-glib v0.0.5 h1:ymJ3io8/lnaSwOox1HibSLqak1R+0QgtI9LmcSMwp+0=
 github.com/go-gst/go-glib v0.0.5/go.mod h1:cHWRWZCiwhx4CmW92T0/+cxn69AquI7aj2mIk96WgEI=
-github.com/go-gst/go-gst v0.0.4-0.20261106142200-f6a18d774798 h1:LbGWK/AyECzIDubLpHfoo9V1j4yRup9IamDEiuxxFs4=
-github.com/go-gst/go-gst v0.0.4-0.20261106142200-f6a18d774798/go.mod h1:1L2gyNBJAJf96pFqBzwbb7Ir5okPcj3O0egbqUDShkk=
+github.com/go-gst/go-gst v0.0.4-0.20261117162157-53364ad5ede7 h1:n67Do6zTaTkbYmly9+Cqbpgq1pBih+IAnIt7Rpmwo50=
+github.com/go-gst/go-gst v0.0.4-0.20261117162157-53364ad5ede7/go.mod h1:1L2gyNBJAJf96pFqBzwbb7Ir5okPcj3O0egbqUDShkk=
 github.com/go-logr/logr v1.2.2/go.mod h1:jdQByPbusPIv2/zmleS9BjJVeZ6kBagPoEUsqbVz/1A=
 github.com/go-logr/logr v1.4.4 h1:tG4xh9yMsRCAiodLVTxyrkzSZ9+o0L1Kg/+cPVcbP/8=
 github.com/go-logr/logr v1.4.4/go.mod h1:9T104GzyrTigFIr8wt5mBrctHMim0Nb2HLGrmQ40KvY=
