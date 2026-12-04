@@ -114,9 +114,10 @@ func pullThroughProxy(t *testing.T, proxy string) {
 	src, err := urlpull.NewURLSource(context.Background(), urlPullProxyParams(proxy))
 	require.NoError(t, err)
 
+	// The pipeline is not set to NULL: the process exits after the test, as a
+	// handler does after an error, and some demuxer states block that transition.
 	pipeline, err := gstutil.ParseLaunch("decodebin3 name=decode ! fakesink sync=false")
 	require.NoError(t, err)
-	t.Cleanup(func() { _ = gstutil.SetStateBlocking(pipeline, gst.StateNull) })
 
 	in := src.GetSources()[0]
 	require.NoError(t, gstutil.Add(pipeline, in))
@@ -150,13 +151,17 @@ func TestHLSPullFetchesThroughURLPullProxy(t *testing.T) {
 	run := func(t *testing.T, withEnv bool) ([]string, []byte, error) {
 		proxy, seen := newFixtureProxy(t, dir)
 
-		cmd := exec.Command(os.Args[0], "-test.run=^TestHLSPullFetchesThroughURLPullProxy$", "-test.v")
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer cancel()
+
+		cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestHLSPullFetchesThroughURLPullProxy$", "-test.v")
 		cmd.Env = append(os.Environ(), "XDG_CURRENT_DESKTOP=GNOME",
 			urlPullProxyChildEnv+"=1", urlPullProxyAddrEnv+"="+proxy.URL)
 		if withEnv {
 			cmd.Env = append(cmd.Env, urlPullProxyParams(proxy.URL).URLPullProxyEnv()...)
 		}
 		out, err := cmd.CombinedOutput()
+		require.NoError(t, ctx.Err(), "the pull did not exit:\n%s", out)
 		return seen(), out, err
 	}
 
