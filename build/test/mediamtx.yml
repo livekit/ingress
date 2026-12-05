@@ -1,0 +1,24 @@
+# Relay for the SRT URL pull cases. Settings not listed keep MediaMTX's defaults.
+
+# The suite polls the API to know a publisher is live before the ingress pulls.
+api: true
+
+# The default config allows the API from localhost only, and the suite runs in
+# another container.
+authInternalUsers:
+  - user: any
+    permissions:
+      - action: publish
+      - action: read
+      - action: api
+
+rtsp: false
+rtmp: false
+hls: false
+webrtc: false
+
+paths:
+  "~^encrypted-":
+    srtPublishPassphrase: ingress-integration
+    srtReadPassphrase: ingress-integration
+  all_others:
