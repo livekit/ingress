@@ -16,6 +16,7 @@ package params
 
 import (
 	"context"
+	"crypto/subtle"
 	"fmt"
 	"os"
 	"path"
@@ -319,6 +320,13 @@ func (p *Params) CopyInfo() *livekit.IngressInfo {
 	}
 
 	return info
+}
+
+func (p *Params) StreamKeyMatches(streamKey string) bool {
+	if p.StreamKey == "" || streamKey == "" {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(p.StreamKey), []byte(streamKey)) == 1
 }
 
 // SetExtraParams - useful in some paths where the extanded params are not known at creation time
