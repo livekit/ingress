@@ -35,7 +35,10 @@ import (
 	"github.com/livekit/psrpc"
 )
 
-const testResourceID = "res_test"
+const (
+	testResourceID = "res_test"
+	testStreamKey  = "stream-key"
+)
 
 func newTestProcessManager(t *testing.T) (*ProcessManager, psrpc.MessageBus) {
 	bus := psrpc.NewLocalMessageBus()
@@ -180,4 +183,32 @@ func TestKillAfterKillsHandlerStillRunning(t *testing.T) {
 		_ = cmd.Process.Kill()
 		t.Fatal("handler was not killed")
 	}
+}
+
+func TestProcessWHIPResourceRequestsRequireStreamKey(t *testing.T) {
+	p := &process{params: newTestParams("")}
+	p.params.StreamKey = testStreamKey
+	ctx := context.Background()
+
+	for _, key := range []string{"wrong-key", ""} {
+		_, err := p.DeleteWHIPResource(ctx, &rpc.DeleteWHIPResourceRequest{ResourceId: testResourceID, StreamKey: key})
+		requirePsrpcCode(t, psrpc.NotFound, err)
+
+		_, err = p.ICERestartWHIPResource(ctx, &rpc.ICERestartWHIPResourceRequest{ResourceId: testResourceID, StreamKey: key})
+		requirePsrpcCode(t, psrpc.NotFound, err)
+	}
+	require.False(t, p.killArmed.IsBroken(), "handler termination started by a request with the wrong stream key")
+
+	_, err := p.ICERestartWHIPResource(ctx, &rpc.ICERestartWHIPResourceRequest{ResourceId: testResourceID, StreamKey: testStreamKey})
+	requirePsrpcCode(t, psrpc.UnprocessableEntity, err)
+
+	_, _ = p.DeleteWHIPResource(ctx, &rpc.DeleteWHIPResourceRequest{ResourceId: testResourceID, StreamKey: testStreamKey})
+	require.True(t, p.killArmed.IsBroken())
+}
+
+func requirePsrpcCode(t *testing.T, code psrpc.ErrorCode, err error) {
+	t.Helper()
+	var perr psrpc.Error
+	require.ErrorAs(t, err, &perr)
+	require.Equal(t, code, perr.Code(), "got %v", err)
 }

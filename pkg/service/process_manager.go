@@ -350,7 +350,11 @@ func (p *process) DeleteIngress(ctx context.Context, _ *livekit.DeleteIngressReq
 	return p.killIngress(ctx)
 }
 
-func (p *process) DeleteWHIPResource(ctx context.Context, _ *rpc.DeleteWHIPResourceRequest) (*emptypb.Empty, error) {
+func (p *process) DeleteWHIPResource(ctx context.Context, req *rpc.DeleteWHIPResourceRequest) (*emptypb.Empty, error) {
+	if !p.params.StreamKeyMatches(req.StreamKey) {
+		logger.Infow("received delete request with wrong stream key", "ingressID", p.params.IngressId, "resourceID", p.params.State.ResourceId)
+		return nil, errors.ErrIngressNotFound
+	}
 	if _, err := p.killIngress(ctx); err != nil {
 		return nil, err
 	}
@@ -372,7 +376,10 @@ func (p *process) killIngress(ctx context.Context) (*livekit.IngressState, error
 	return resp.State, nil
 }
 
-func (p *process) ICERestartWHIPResource(_ context.Context, _ *rpc.ICERestartWHIPResourceRequest) (*rpc.ICERestartWHIPResourceResponse, error) {
+func (p *process) ICERestartWHIPResource(_ context.Context, req *rpc.ICERestartWHIPResourceRequest) (*rpc.ICERestartWHIPResourceResponse, error) {
+	if !p.params.StreamKeyMatches(req.StreamKey) {
+		return nil, errors.ErrIngressNotFound
+	}
 	return &rpc.ICERestartWHIPResourceResponse{}, psrpc.NewErrorf(psrpc.UnprocessableEntity, "Trickle-ICE and ICE restart not supported")
 }
 

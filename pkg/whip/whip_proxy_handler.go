@@ -283,8 +283,9 @@ func (h *proxyWhipHandler) DeleteWHIPResource(ctx context.Context, req *rpc.Dele
 	_, span := tracer.Start(ctx, "proxyWhipHandler.DeleteWHIPResource")
 	defer span.End()
 
-	if h.params.StreamKey != req.StreamKey {
-		h.logger.Infow("received delete request with wrong stream key", "streamKey", req.StreamKey)
+	if !h.params.StreamKeyMatches(req.StreamKey) {
+		h.logger.Infow("received delete request with wrong stream key")
+		return nil, errors.ErrIngressNotFound
 	}
 
 	h.Close()
@@ -293,6 +294,10 @@ func (h *proxyWhipHandler) DeleteWHIPResource(ctx context.Context, req *rpc.Dele
 }
 
 func (h *proxyWhipHandler) ICERestartWHIPResource(_ context.Context, req *rpc.ICERestartWHIPResourceRequest) (*rpc.ICERestartWHIPResourceResponse, error) {
+	if !h.params.StreamKeyMatches(req.StreamKey) {
+		h.logger.Infow("received ICE restart request with wrong stream key")
+		return nil, errors.ErrIngressNotFound
+	}
 
 	h.logger.Infow("closing WHIP session", "location", h.location)
 
