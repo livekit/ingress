@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# The integration suite and the two services it needs. CI and a developer run
-# the same three containers:
+# The integration suite and the services it needs. CI and a developer run the
+# same containers:
 #
 #   INTEGRATION_TYPE=rtmp INGRESS_TEST_CONFIG=path/to/config.yaml \
 #     docker compose -f build/test/compose.yaml run --rm test
@@ -50,6 +50,13 @@ services:
       timeout: 2s
       retries: 30
 
+  # The SRT relay the url suite publishes to and pulls from. The image has no
+  # shell, so it has no healthcheck; the suite waits on its API instead.
+  mediamtx:
+    image: bluenviron/mediamtx:1.21.4@sha256:c730bccdbc8739f8f0c13cefe9bea8b61926f599b88fa4d0d229baa91846c7bc
+    volumes:
+      - ./mediamtx.yml:/mediamtx.yml:ro
+
   test:
     build:
       context: ../..
@@ -64,6 +71,8 @@ services:
         condition: service_healthy
       livekit:
         condition: service_healthy
+      mediamtx:
+        condition: service_started
     environment:
       INTEGRATION: "1"
       GITHUB_WORKFLOW: ${GITHUB_WORKFLOW:-}

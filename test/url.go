@@ -61,6 +61,26 @@ func (r *Runner) testURL(t *testing.T) {
 				expect:         livekit.IngressState_ENDPOINT_ERROR,
 				errorLike:      "source ended after",
 			},
+			{
+				name:      "SRT/DeletedWhilePublishing",
+				inputType: livekit.IngressInput_URL_INPUT,
+				source:    &srtRelay{},
+				video:     videoOptions(videoLayer(livekit.VideoQuality_HIGH, 1280, 720, 3000000)),
+				reusable:  true,
+				endBy:     endByDelete,
+				runFor:    sourceEndDuration,
+				expect:    livekit.IngressState_ENDPOINT_INACTIVE,
+			},
+			{
+				name:      "SRT/Encrypted/DeletedWhilePublishing",
+				inputType: livekit.IngressInput_URL_INPUT,
+				source:    &srtRelay{encrypted: true},
+				video:     videoOptions(videoLayer(livekit.VideoQuality_HIGH, 1280, 720, 3000000)),
+				reusable:  true,
+				endBy:     endByDelete,
+				runFor:    sourceEndDuration,
+				expect:    livekit.IngressState_ENDPOINT_INACTIVE,
+			},
 		} {
 			r.run(t, tc)
 		}
