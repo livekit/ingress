@@ -21,7 +21,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/pion/dtls/v3/pkg/crypto/elliptic"
+	"github.com/pion/dtls/v4/pkg/crypto/elliptic"
 	"github.com/pion/interceptor"
 	"github.com/pion/rtcp"
 	"github.com/pion/sdp/v3"
@@ -100,14 +100,19 @@ func newWHIPHandler(p *params.Params, webRTCConfig *rtcconfig.WebRTCConfig) *whi
 func (h *whipHandler) Init(ctx context.Context, sdpOffer string) (*WHIPInitResponse, error) {
 	var err error
 
-	h.updateSettings()
-
 	offer := &webrtc.SessionDescription{
 		Type: webrtc.SDPTypeOffer,
 		SDP:  sdpOffer,
 	}
 
-	h.expectedTrackCount, err = h.validateOfferAndGetExpectedTrackCount(offer)
+	parsedOffer, err := offer.Unmarshal()
+	if err != nil {
+		return nil, err
+	}
+
+	h.updateSettings(isDTLSServerForOffer(parsedOffer))
+
+	h.expectedTrackCount, err = h.validateOfferAndGetExpectedTrackCount(parsedOffer)
 	if err != nil {
 		return nil, err
 	}
@@ -265,12 +270,20 @@ func (h *whipHandler) DissociateRelay(kind types.StreamKind) {
 	}
 }
 
-func (h *whipHandler) updateSettings() {
+func (h *whipHandler) updateSettings(isDTLSServer bool) {
 	se := &h.rtcConfig.SettingEngine
 
-	// Change elliptic curve to improve connectivity
-	// https://github.com/pion/dtls/pull/474
-	se.SetDTLSEllipticCurves(elliptic.X25519, elliptic.P384, elliptic.P256)
+	// Offer the post-quantum hybrid X25519MLKEM768 (DTLS 1.3 only) alongside the classic curves.
+	// As the DTLS server, the first curve in our list that the client supports is selected,
+	// so X25519MLKEM768 must lead for it to be used. As the DTLS client, the first curve decides
+	// the ClientHello key share; keep X25519 there, as an X25519MLKEM768 share fragments the
+	// ClientHello, which some DTLS servers reject. P384 is preferred over P256 to improve
+	// connectivity (https://github.com/pion/dtls/pull/474).
+	if isDTLSServer {
+		se.SetDTLSEllipticCurves(elliptic.X25519MLKEM768, elliptic.X25519, elliptic.P384, elliptic.P256)
+	} else {
+		se.SetDTLSEllipticCurves(elliptic.X25519, elliptic.X25519MLKEM768, elliptic.P384, elliptic.P256)
+	}
 
 	//
 	// Disable SRTP replay protection (https://datatracker.ietf.org/doc/html/rfc3711#page-15).
@@ -467,12 +480,21 @@ func (h *whipHandler) closeTrackHandlers() {
 	}
 }
 
-func (h *whipHandler) validateOfferAndGetExpectedTrackCount(offer *webrtc.SessionDescription) (int, error) {
-	parsed, err := offer.Unmarshal()
-	if err != nil {
-		return 0, err
+// isDTLSServerForOffer reports whether answering this offer makes us the DTLS server.
+// Like pion, it decides from the first setup attribute: we only take the server role
+// when the offerer asks to be the DTLS client (setup:active); for actpass, pion answers
+// as the DTLS client.
+func isDTLSServerForOffer(offer *sdp.SessionDescription) bool {
+	for _, m := range offer.MediaDescriptions {
+		if setup, ok := m.Attribute(sdp.AttrKeyConnectionSetup); ok {
+			return setup == sdp.ConnectionRoleActive.String()
+		}
 	}
 
+	return false
+}
+
+func (h *whipHandler) validateOfferAndGetExpectedTrackCount(parsed *sdp.SessionDescription) (int, error) {
 	audioCount, videoCount := 0, 0
 
 	for _, m := range parsed.MediaDescriptions {
