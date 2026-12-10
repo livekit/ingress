@@ -109,6 +109,6 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261005182115-fad411399dd8 // indirect
 )
 
-replace github.com/pion/webrtc/v4 => github.com/livekit/webrtc-pion/v4 v4.2.25-warp.5
+replace github.com/pion/webrtc/v4 => github.com/livekit/webrtc-pion/v4 v4.0.0-20261210210027-d3316bc6758e
 
 replace github.com/pion/ice/v4 => github.com/livekit/ice/v4 v4.4.8-warp.5
