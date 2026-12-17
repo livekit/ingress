@@ -9,7 +9,8 @@ require (
 	github.com/go-gst/go-gst v0.0.4-0.20261117162157-53364ad5ede7
 	github.com/google/go-cmp v0.7.0
 	github.com/gorilla/mux v1.8.1
-	github.com/livekit/go-rtmp v0.0.0-20261019042323-a9bd9ffaba6f
+	github.com/livekit/go-amf0 v0.0.0-20261217183135-5234efebd5ca
+	github.com/livekit/go-rtmp v0.0.0-20261217185541-8cfb1091d0a2
 	github.com/livekit/mageutil v0.0.0-20250511045019-0f1ff63f7731
 	github.com/livekit/media-sdk v0.1.2-0.20261215095440-666dfc58a823
 	github.com/livekit/mediatransportutil v0.0.0-20261116220501-6af81419a977
@@ -25,6 +26,7 @@ require (
 	github.com/prometheus/client_golang v1.25.0
 	github.com/sirupsen/logrus v1.10.2
 	github.com/stretchr/testify v1.12.1
+	github.com/yutopp/go-amf0 v0.1.1
 	github.com/yutopp/go-flv v0.3.1
 	go.opentelemetry.io/otel v1.47.0
 	go.uber.org/atomic v1.12.0
@@ -94,7 +96,6 @@ require (
 	github.com/twitchtv/twirp v8.1.3+incompatible // indirect
 	github.com/urfave/cli/v3 v3.14.0
 	github.com/wlynxg/anet v0.0.5 // indirect
-	github.com/yutopp/go-amf0 v0.1.1 // indirect
 	github.com/zeebo/xxh3 v1.1.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.28.0 // indirect

@@ -240,10 +240,9 @@ func (h *RTMPHandler) OnSetDataFrame(timestamp uint32, data *rtmpmsg.NetStreamSe
 			return err
 		}
 	}
-	r := bytes.NewReader(data.Payload)
 
-	var script flvtag.ScriptData
-	if err := flvtag.DecodeScriptData(r, &script); err != nil {
+	script, err := decodeScriptData(data.Payload)
+	if err != nil {
 		h.log.Errorw("failed to decode script data", err)
 		return nil // ignore
 	}
@@ -251,7 +250,7 @@ func (h *RTMPHandler) OnSetDataFrame(timestamp uint32, data *rtmpmsg.NetStreamSe
 	if err := h.flvEnc.Encode(&flvtag.FlvTag{
 		TagType:   flvtag.TagTypeScriptData,
 		Timestamp: timestamp,
-		Data:      &script,
+		Data:      script,
 	}); err != nil {
 		h.log.Warnw("failed to forward script data", err)
 		return err
