@@ -23,11 +23,11 @@ import (
 	"sync"
 
 	"github.com/frostbyte73/core"
+	"github.com/livekit/go-flv"
+	flvtag "github.com/livekit/go-flv/tag"
 	"github.com/livekit/go-rtmp"
 	rtmpmsg "github.com/livekit/go-rtmp/message"
 	log "github.com/sirupsen/logrus"
-	"github.com/yutopp/go-flv"
-	flvtag "github.com/yutopp/go-flv/tag"
 
 	"github.com/livekit/ingress/pkg/config"
 	"github.com/livekit/ingress/pkg/errors"
@@ -240,9 +240,10 @@ func (h *RTMPHandler) OnSetDataFrame(timestamp uint32, data *rtmpmsg.NetStreamSe
 			return err
 		}
 	}
+	r := bytes.NewReader(data.Payload)
 
-	script, err := decodeScriptData(data.Payload)
-	if err != nil {
+	var script flvtag.ScriptData
+	if err := flvtag.DecodeScriptData(r, &script); err != nil {
 		h.log.Errorw("failed to decode script data", err)
 		return nil // ignore
 	}
@@ -250,7 +251,7 @@ func (h *RTMPHandler) OnSetDataFrame(timestamp uint32, data *rtmpmsg.NetStreamSe
 	if err := h.flvEnc.Encode(&flvtag.FlvTag{
 		TagType:   flvtag.TagTypeScriptData,
 		Timestamp: timestamp,
-		Data:      script,
+		Data:      &script,
 	}); err != nil {
 		h.log.Warnw("failed to forward script data", err)
 		return err

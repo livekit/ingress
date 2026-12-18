@@ -9,7 +9,8 @@ require (
 	github.com/go-gst/go-gst v0.0.4-0.20261117162157-53364ad5ede7
 	github.com/google/go-cmp v0.7.0
 	github.com/gorilla/mux v1.8.1
-	github.com/livekit/go-amf0 v0.0.0-20261217183135-5234efebd5ca
+	github.com/livekit/go-amf0 v0.0.0-20261218165118-0898994c9f28
+	github.com/livekit/go-flv v0.0.0-20261218164953-dca4a765ea21
 	github.com/livekit/go-rtmp v0.0.0-20261217185541-8cfb1091d0a2
 	github.com/livekit/mageutil v0.0.0-20250511045019-0f1ff63f7731
 	github.com/livekit/media-sdk v0.1.2-0.20261215095440-666dfc58a823
@@ -26,8 +27,6 @@ require (
 	github.com/prometheus/client_golang v1.25.0
 	github.com/sirupsen/logrus v1.10.2
 	github.com/stretchr/testify v1.12.1
-	github.com/yutopp/go-amf0 v0.1.1
-	github.com/yutopp/go-flv v0.3.1
 	go.opentelemetry.io/otel v1.47.0
 	go.uber.org/atomic v1.12.0
 	google.golang.org/grpc v1.85.0

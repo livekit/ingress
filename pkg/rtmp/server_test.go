@@ -1,0 +1,105 @@
+// Copyright 2026 LiveKit, Inc.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package rtmp
+
+import (
+	"bytes"
+	"io"
+	"testing"
+
+	"github.com/livekit/go-amf0"
+	"github.com/livekit/go-flv"
+	flvtag "github.com/livekit/go-flv/tag"
+	rtmpmsg "github.com/livekit/go-rtmp/message"
+	"github.com/stretchr/testify/require"
+)
+
+type nopWriteCloser struct{ io.Writer }
+
+func (nopWriteCloser) Close() error { return nil }
+
+type kv struct {
+	key   string
+	value interface{}
+}
+
+// onMetaData encodes an onMetaData payload with properties in order, unlike encoding a map.
+func onMetaData(t *testing.T, props ...kv) []byte {
+	var buf bytes.Buffer
+	enc := amf0.NewEncoder(&buf)
+	require.NoError(t, enc.Encode("onMetaData"))
+	buf.Write([]byte{byte(amf0.MarkerEcmaArray), 0, 0, 0, byte(len(props))})
+	for _, p := range props {
+		buf.Write([]byte{0, byte(len(p.key))})
+		buf.WriteString(p.key)
+		require.NoError(t, enc.Encode(p.value))
+	}
+	buf.Write([]byte{0, 0, byte(amf0.MarkerObjectEnd)})
+	return buf.Bytes()
+}
+
+// setDataFrame passes payload through OnSetDataFrame and returns the FLV it forwards.
+func setDataFrame(t *testing.T, payload []byte) *flv.Decoder {
+	h := NewRTMPHandler()
+	var out bytes.Buffer
+	require.NoError(t, h.mediaBuffer.SetWriter(nopWriteCloser{&out}))
+	require.NoError(t, h.OnSetDataFrame(0, &rtmpmsg.NetStreamSetDataFrame{Payload: payload}))
+
+	dec, err := flv.NewDecoder(&out)
+	require.NoError(t, err)
+	return dec
+}
+
+func TestOnSetDataFrameForwardsNestedMetadata(t *testing.T) {
+	dec := setDataFrame(t, onMetaData(t,
+		kv{"duration", 0.0},
+		kv{"audio", amf0.ECMAArray{"codec": "mp4a"}},
+		kv{"trackinfo", []interface{}{amf0.ECMAArray{"id": 1.0}}},
+		kv{"keyframes", map[string]interface{}{"times": []interface{}{0.0, 2.0}}},
+	))
+
+	var tag flvtag.FlvTag
+	require.NoError(t, dec.Decode(&tag))
+	require.Equal(t, flvtag.TagTypeScriptData, tag.TagType)
+	require.Equal(t, &flvtag.ScriptData{Objects: map[string]amf0.ECMAArray{
+		"onMetaData": {
+			"duration":  0.0,
+			"audio":     amf0.ECMAArray{"codec": "mp4a"},
+			"trackinfo": []interface{}{amf0.ECMAArray{"id": 1.0}},
+			"keyframes": map[string]interface{}{"times": []interface{}{0.0, 2.0}},
+		},
+	}}, tag.Data)
+}
+
+func TestOnSetDataFrameDropsDeepNesting(t *testing.T) {
+	nested := func(depth int) []byte {
+		var buf bytes.Buffer
+		require.NoError(t, amf0.NewEncoder(&buf).Encode("onMetaData"))
+		for i := 0; i < depth; i++ {
+			buf.Write([]byte{byte(amf0.MarkerEcmaArray), 0, 0, 0, 1, 0, 1, 'a'})
+		}
+		buf.WriteByte(byte(amf0.MarkerNull))
+		for i := 0; i < depth; i++ {
+			buf.Write([]byte{0, 0, byte(amf0.MarkerObjectEnd)})
+		}
+		return buf.Bytes()
+	}
+
+	var tag flvtag.FlvTag
+	require.NoError(t, setDataFrame(t, nested(amf0.MaxNestingDepth)).Decode(&tag))
+	require.Equal(t, flvtag.TagTypeScriptData, tag.TagType)
+
+	require.Error(t, setDataFrame(t, nested(amf0.MaxNestingDepth+1)).Decode(&tag), "script data nested too deeply was forwarded")
+}
