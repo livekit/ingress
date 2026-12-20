@@ -19,7 +19,7 @@ require (
 	github.com/livekit/psrpc v0.8.2
 	github.com/livekit/server-sdk-go/v2 v2.20.1-0.20261123034335-9885342f0617
 	github.com/pion/dtls/v4 v4.0.2
-	github.com/pion/interceptor v0.1.51
+	github.com/pion/interceptor v0.1.53
 	github.com/pion/rtcp v1.2.20
 	github.com/pion/rtp v1.10.6
 	github.com/pion/sdp/v3 v3.0.20
