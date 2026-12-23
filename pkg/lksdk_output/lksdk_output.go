@@ -39,6 +39,17 @@ import (
 
 var tracer = otel.Tracer("github.com/livekit/ingress/pkg/lksdk_output")
 
+// publishCodecs lists the codecs the encoder can produce. Without it the SDK
+// falls back to the Pion defaults, which offer H.264 42001f ahead of 42e01f.
+// The H.264 encoder emits constrained baseline, so advertise 42e01f only.
+// The codecs are registered with RTX and the default video feedback, as the
+// Pion defaults would be.
+var publishCodecs = []livekit.Codec{
+	{Mime: webrtc.MimeTypeOpus},
+	{Mime: webrtc.MimeTypeVP8},
+	{Mime: webrtc.MimeTypeH264, FmtpLine: "level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42e01f"},
+}
+
 const (
 	watchdogDeadline = time.Minute
 )
@@ -156,6 +167,7 @@ func NewLKSDKOutput(ctx context.Context, onDisconnected func(), p *params.Params
 
 	opts := []lksdk.ConnectOption{
 		lksdk.WithAutoSubscribe(false),
+		lksdk.WithCodecs(publishCodecs, lksdk.CodecsWithRTX(), lksdk.CodecsWithDefaultVideoFeedback()),
 	}
 
 	var br uint32

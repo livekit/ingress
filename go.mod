@@ -112,3 +112,5 @@ require (
 replace github.com/pion/webrtc/v4 => github.com/livekit/webrtc-pion/v4 v4.2.29-warp.1
 
 replace github.com/pion/ice/v4 => github.com/livekit/ice/v4 v4.4.8-warp.5
+
+replace github.com/livekit/server-sdk-go/v2 => ../server-sdk-go-altwarp
