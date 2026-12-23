@@ -17,7 +17,7 @@ require (
 	github.com/livekit/mediatransportutil v0.0.0-20261116220501-6af81419a977
 	github.com/livekit/protocol v1.56.1-0.20261210222742-182f8116aa23
 	github.com/livekit/psrpc v0.8.2
-	github.com/livekit/server-sdk-go/v2 v2.20.1-0.20261123034335-9885342f0617
+	github.com/livekit/server-sdk-go/v2 v2.20.1-0.20261223124011-8587e744f939
 	github.com/pion/dtls/v4 v4.0.2
 	github.com/pion/interceptor v0.1.53
 	github.com/pion/rtcp v1.2.20
@@ -112,5 +112,3 @@ require (
 replace github.com/pion/webrtc/v4 => github.com/livekit/webrtc-pion/v4 v4.2.29-warp.1
 
 replace github.com/pion/ice/v4 => github.com/livekit/ice/v4 v4.4.8-warp.5
-
-replace github.com/livekit/server-sdk-go/v2 => ../server-sdk-go-altwarp
