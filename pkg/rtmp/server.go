@@ -229,7 +229,9 @@ func (h *RTMPHandler) OnPublish(_ *rtmp.StreamContext, _ uint32, cmd *rtmpmsg.Ne
 	return nil
 }
 
-func (h *RTMPHandler) OnSetDataFrame(timestamp uint32, data *rtmpmsg.NetStreamSetDataFrame) error {
+func (h *RTMPHandler) OnSetDataFrame(timestamp uint32, data *rtmpmsg.NetStreamSetDataFrame) (err error) {
+	defer func() { err = ignorePrerollReset(err) }()
+
 	if h.closed.IsBroken() {
 		return io.EOF
 	}
@@ -260,7 +262,9 @@ func (h *RTMPHandler) OnSetDataFrame(timestamp uint32, data *rtmpmsg.NetStreamSe
 	return nil
 }
 
-func (h *RTMPHandler) OnAudio(timestamp uint32, payload io.Reader) error {
+func (h *RTMPHandler) OnAudio(timestamp uint32, payload io.Reader) (err error) {
+	defer func() { err = ignorePrerollReset(err) }()
+
 	if h.closed.IsBroken() {
 		return io.EOF
 	}
@@ -304,7 +308,9 @@ func (h *RTMPHandler) OnAudio(timestamp uint32, payload io.Reader) error {
 	return nil
 }
 
-func (h *RTMPHandler) OnVideo(timestamp uint32, payload io.Reader) error {
+func (h *RTMPHandler) OnVideo(timestamp uint32, payload io.Reader) (err error) {
+	defer func() { err = ignorePrerollReset(err) }()
+
 	if h.closed.IsBroken() {
 		return io.EOF
 	}
@@ -353,6 +359,16 @@ func (h *RTMPHandler) OnVideo(timestamp uint32, payload io.Reader) error {
 	}
 
 	return nil
+}
+
+// ignorePrerollReset drops the error returned when the preroll buffer overflows. Any error
+// returned by a handler closes the RTMP connection, but the encoder is recreated on the
+// next message after a reset.
+func ignorePrerollReset(err error) error {
+	if errors.Is(err, errors.ErrPrerollBufferReset) {
+		return nil
+	}
+	return err
 }
 
 func (h *RTMPHandler) OnClose() {

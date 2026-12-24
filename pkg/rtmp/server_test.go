@@ -103,3 +103,38 @@ func TestOnSetDataFrameDropsDeepNesting(t *testing.T) {
 
 	require.Error(t, setDataFrame(t, nested(amf0.MaxNestingDepth+1)).Decode(&tag), "script data nested too deeply was forwarded")
 }
+
+// videoKeyFrame encodes an AVC keyframe with size bytes of data.
+func videoKeyFrame(size int) io.Reader {
+	return bytes.NewReader(append([]byte{0x17, 1, 0, 0, 0}, make([]byte, size)...))
+}
+
+func TestOnVideoAfterRelayClosed(t *testing.T) {
+	h := NewRTMPHandler()
+	pr, pw := io.Pipe()
+	go func() { _, _ = io.Copy(io.Discard, pr) }()
+	require.NoError(t, h.SetWriter(pw))
+	require.NoError(t, h.OnVideo(0, videoKeyFrame(100)))
+
+	require.NoError(t, pr.Close())
+	require.NoError(t, h.OnVideo(1, videoKeyFrame(100)))
+}
+
+func TestOnVideoPrerollOverflow(t *testing.T) {
+	const frameSize = 1_000_000
+
+	h := NewRTMPHandler()
+	for i := range 15 {
+		require.NoError(t, h.OnVideo(uint32(i), videoKeyFrame(frameSize)))
+	}
+
+	// what was buffered after the reset is a valid FLV stream
+	var out bytes.Buffer
+	require.NoError(t, h.SetWriter(nopWriteCloser{&out}))
+	dec, err := flv.NewDecoder(&out)
+	require.NoError(t, err)
+
+	var tag flvtag.FlvTag
+	require.NoError(t, dec.Decode(&tag))
+	require.Equal(t, flvtag.TagTypeVideo, tag.TagType)
+}
