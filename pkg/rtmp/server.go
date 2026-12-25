@@ -155,6 +155,10 @@ func (s *RTMPServer) Stop() error {
 type RTMPHandler struct {
 	rtmp.DefaultHandler
 
+	// encLock is held while a message is encoded, so that the relay is only attached or
+	// detached between FLV tags. The encoder writes a tag in several calls.
+	encLock sync.Mutex
+
 	flvEnc        *flv.Encoder
 	trackStats    map[types.StreamKind]*stats.MediaTrackStatGatherer
 	params        *params.Params
@@ -230,6 +234,8 @@ func (h *RTMPHandler) OnPublish(_ *rtmp.StreamContext, _ uint32, cmd *rtmpmsg.Ne
 }
 
 func (h *RTMPHandler) OnSetDataFrame(timestamp uint32, data *rtmpmsg.NetStreamSetDataFrame) (err error) {
+	h.encLock.Lock()
+	defer h.encLock.Unlock()
 	defer func() { err = ignorePrerollReset(err) }()
 
 	if h.closed.IsBroken() {
@@ -263,6 +269,8 @@ func (h *RTMPHandler) OnSetDataFrame(timestamp uint32, data *rtmpmsg.NetStreamSe
 }
 
 func (h *RTMPHandler) OnAudio(timestamp uint32, payload io.Reader) (err error) {
+	h.encLock.Lock()
+	defer h.encLock.Unlock()
 	defer func() { err = ignorePrerollReset(err) }()
 
 	if h.closed.IsBroken() {
@@ -309,6 +317,8 @@ func (h *RTMPHandler) OnAudio(timestamp uint32, payload io.Reader) (err error) {
 }
 
 func (h *RTMPHandler) OnVideo(timestamp uint32, payload io.Reader) (err error) {
+	h.encLock.Lock()
+	defer h.encLock.Unlock()
 	defer func() { err = ignorePrerollReset(err) }()
 
 	if h.closed.IsBroken() {
@@ -382,6 +392,9 @@ func (h *RTMPHandler) OnClose() {
 }
 
 func (h *RTMPHandler) SetWriter(w io.WriteCloser) error {
+	h.encLock.Lock()
+	defer h.encLock.Unlock()
+
 	return h.mediaBuffer.SetWriter(w)
 }
 
