@@ -155,6 +155,10 @@ func (s *RTMPServer) Stop() error {
 type RTMPHandler struct {
 	rtmp.DefaultHandler
 
+	// encLock is held while a message is encoded, so that the relay is only attached or
+	// detached between FLV tags. The encoder writes a tag in several calls.
+	encLock sync.Mutex
+
 	flvEnc        *flv.Encoder
 	trackStats    map[types.StreamKind]*stats.MediaTrackStatGatherer
 	params        *params.Params
@@ -229,7 +233,11 @@ func (h *RTMPHandler) OnPublish(_ *rtmp.StreamContext, _ uint32, cmd *rtmpmsg.Ne
 	return nil
 }
 
-func (h *RTMPHandler) OnSetDataFrame(timestamp uint32, data *rtmpmsg.NetStreamSetDataFrame) error {
+func (h *RTMPHandler) OnSetDataFrame(timestamp uint32, data *rtmpmsg.NetStreamSetDataFrame) (err error) {
+	h.encLock.Lock()
+	defer h.encLock.Unlock()
+	defer func() { err = ignorePrerollReset(err) }()
+
 	if h.closed.IsBroken() {
 		return io.EOF
 	}
@@ -260,7 +268,11 @@ func (h *RTMPHandler) OnSetDataFrame(timestamp uint32, data *rtmpmsg.NetStreamSe
 	return nil
 }
 
-func (h *RTMPHandler) OnAudio(timestamp uint32, payload io.Reader) error {
+func (h *RTMPHandler) OnAudio(timestamp uint32, payload io.Reader) (err error) {
+	h.encLock.Lock()
+	defer h.encLock.Unlock()
+	defer func() { err = ignorePrerollReset(err) }()
+
 	if h.closed.IsBroken() {
 		return io.EOF
 	}
@@ -304,7 +316,11 @@ func (h *RTMPHandler) OnAudio(timestamp uint32, payload io.Reader) error {
 	return nil
 }
 
-func (h *RTMPHandler) OnVideo(timestamp uint32, payload io.Reader) error {
+func (h *RTMPHandler) OnVideo(timestamp uint32, payload io.Reader) (err error) {
+	h.encLock.Lock()
+	defer h.encLock.Unlock()
+	defer func() { err = ignorePrerollReset(err) }()
+
 	if h.closed.IsBroken() {
 		return io.EOF
 	}
@@ -355,6 +371,16 @@ func (h *RTMPHandler) OnVideo(timestamp uint32, payload io.Reader) error {
 	return nil
 }
 
+// ignorePrerollReset drops the error returned when the preroll buffer overflows. Any error
+// returned by a handler closes the RTMP connection, but the encoder is recreated on the
+// next message after a reset.
+func ignorePrerollReset(err error) error {
+	if errors.Is(err, errors.ErrPrerollBufferReset) {
+		return nil
+	}
+	return err
+}
+
 func (h *RTMPHandler) OnClose() {
 	h.log.Infow("closing ingress RTMP session")
 
@@ -366,6 +392,9 @@ func (h *RTMPHandler) OnClose() {
 }
 
 func (h *RTMPHandler) SetWriter(w io.WriteCloser) error {
+	h.encLock.Lock()
+	defer h.encLock.Unlock()
+
 	return h.mediaBuffer.SetWriter(w)
 }
 
