@@ -17,7 +17,9 @@ package rtmp
 import (
 	"bytes"
 	"io"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/livekit/go-amf0"
 	"github.com/livekit/go-flv"
@@ -102,4 +104,76 @@ func TestOnSetDataFrameDropsDeepNesting(t *testing.T) {
 	require.Equal(t, flvtag.TagTypeScriptData, tag.TagType)
 
 	require.Error(t, setDataFrame(t, nested(amf0.MaxNestingDepth+1)).Decode(&tag), "script data nested too deeply was forwarded")
+}
+
+// videoKeyFrame encodes an AVC keyframe with size bytes of data.
+func videoKeyFrame(size int) io.Reader {
+	return bytes.NewReader(append([]byte{0x17, 1, 0, 0, 0}, make([]byte, size)...))
+}
+
+func TestOnVideoAfterRelayClosed(t *testing.T) {
+	h := NewRTMPHandler()
+	pr, pw := io.Pipe()
+	go func() { _, _ = io.Copy(io.Discard, pr) }()
+	require.NoError(t, h.SetWriter(pw))
+	require.NoError(t, h.OnVideo(0, videoKeyFrame(100)))
+
+	require.NoError(t, pr.Close())
+	require.NoError(t, h.OnVideo(1, videoKeyFrame(100)))
+}
+
+func TestOnVideoPrerollOverflow(t *testing.T) {
+	const frameSize = 1_000_000
+
+	h := NewRTMPHandler()
+	for i := range 15 {
+		require.NoError(t, h.OnVideo(uint32(i), videoKeyFrame(frameSize)))
+	}
+
+	// what was buffered after the reset is a valid FLV stream
+	var out bytes.Buffer
+	require.NoError(t, h.SetWriter(nopWriteCloser{&out}))
+	dec, err := flv.NewDecoder(&out)
+	require.NoError(t, err)
+
+	var tag flvtag.FlvTag
+	require.NoError(t, dec.Decode(&tag))
+	require.Equal(t, flvtag.TagTypeVideo, tag.TagType)
+}
+
+// closedRelay fails writes like a closed pipe, and is detached from h while the first tag is
+// written.
+type closedRelay struct {
+	h        *RTMPHandler
+	once     sync.Once
+	detached chan error
+}
+
+func (r *closedRelay) Write(p []byte) (int, error) {
+	// The first tag is preceded by a 4 byte size, then written as a body and a size. Detaching
+	// from the leading size makes SetWriter wait through the body write, long enough for its
+	// mutex to be handed over before the trailing size.
+	if len(p) == 4 {
+		r.once.Do(func() {
+			go func() { r.detached <- r.h.SetWriter(nil) }()
+		})
+	}
+	time.Sleep(10 * time.Millisecond)
+	return 0, io.ErrClosedPipe
+}
+
+func (r *closedRelay) Close() error { return nil }
+
+func TestRelayDetachedDuringTag(t *testing.T) {
+	h := NewRTMPHandler()
+	relay := &closedRelay{h: h, detached: make(chan error, 1)}
+	require.NoError(t, h.SetWriter(relay))
+	require.NoError(t, h.OnVideo(0, videoKeyFrame(100)))
+	require.NoError(t, <-relay.detached)
+	require.NoError(t, h.OnVideo(1, videoKeyFrame(100)))
+
+	// the next relay starts with a new FLV header
+	var out bytes.Buffer
+	require.NoError(t, h.SetWriter(nopWriteCloser{&out}))
+	require.True(t, bytes.HasPrefix(out.Bytes(), []byte(flv.HeaderSignature)), "got % x", out.Bytes()[:min(out.Len(), 16)])
 }

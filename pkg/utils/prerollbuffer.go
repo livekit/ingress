@@ -84,8 +84,9 @@ func (pb *PrerollBuffer) Write(p []byte) (int, error) {
 
 	n, err := pb.w.Write(p)
 	if err == io.ErrClosedPipe {
-		// Do not return errors caused by a consuming pipe getting closed
-		err = nil
+		// Do not return errors caused by a consuming pipe getting closed. Report the
+		// data as written, callers such as io.Copy fail with io.ErrShortWrite otherwise.
+		return len(p), nil
 	}
 	return n, err
 }
