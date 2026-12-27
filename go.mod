@@ -13,9 +13,9 @@ require (
 	github.com/livekit/go-flv v0.0.0-20261218164953-dca4a765ea21
 	github.com/livekit/go-rtmp v0.0.0-20261217185541-8cfb1091d0a2
 	github.com/livekit/mageutil v0.0.0-20250511045019-0f1ff63f7731
-	github.com/livekit/media-sdk v0.1.2-0.20261215095440-666dfc58a823
+	github.com/livekit/media-sdk v0.1.2
 	github.com/livekit/mediatransportutil v0.0.0-20261116220501-6af81419a977
-	github.com/livekit/protocol v1.56.1-0.20261210222742-182f8116aa23
+	github.com/livekit/protocol v1.56.1-0.20261224155302-3c4ab22c098c
 	github.com/livekit/psrpc v0.8.2
 	github.com/livekit/server-sdk-go/v2 v2.20.1-0.20261223124011-8587e744f939
 	github.com/pion/dtls/v4 v4.0.3
