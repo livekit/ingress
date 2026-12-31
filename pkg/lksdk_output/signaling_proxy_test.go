@@ -18,8 +18,11 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
+	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/stretchr/testify/require"
@@ -75,4 +78,11 @@ func TestSignalingBypassesURLPullProxy(t *testing.T) {
 			}
 		})
 	}
+
+	require.Eventually(t, func() bool {
+		buf := make([]byte, 1<<20)
+		n := runtime.Stack(buf, true)
+		stacks := string(buf[:n])
+		return !strings.Contains(stacks, "NewMediaWatchdog") && !strings.Contains(stacks, "dataTrackSender")
+	}, 2*time.Second, 10*time.Millisecond, "failed NewLKSDKOutput must stop MediaWatchdog and disconnect lksdk.Room")
 }

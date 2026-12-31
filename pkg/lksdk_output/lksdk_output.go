@@ -109,10 +109,15 @@ func NewLKSDKOutput(ctx context.Context, onDisconnected func(), p *params.Params
 	_, span := tracer.Start(ctx, "lksdk.NewLKSDKOutput")
 	defer span.End()
 
+	log := p.GetLogger()
+	if log == nil {
+		log = logger.GetLogger()
+	}
+
 	s := &LKSDKOutput{
 		params:  p,
 		errChan: make(chan error, 1),
-		logger:  p.GetLogger(),
+		logger:  log,
 	}
 
 	s.trackWatchdog = NewTrackWatchdog(func() {
@@ -202,6 +207,8 @@ func NewLKSDKOutput(ctx context.Context, onDisconnected func(), p *params.Params
 
 	err := room.JoinWithToken(p.WsUrl, p.Token, opts...)
 	if err != nil {
+		s.closeOutput()
+		room.Disconnect()
 		return nil, err
 	}
 
@@ -304,14 +311,16 @@ func (s *LKSDKOutput) AddVideoTrack(layers []*livekit.VideoLayer, mimeType strin
 		})
 
 		tracks = append(tracks, track)
-
-		s.trackWatchdog.TrackAdded()
 	}
 
 	_, err = s.room.LocalParticipant.PublishSimulcastTrack(tracks, opts)
 	if err != nil {
 		s.logger.Errorw("could not publish video track", err)
 		return nil, nil, err
+	}
+
+	for range tracks {
+		s.trackWatchdog.TrackAdded()
 	}
 
 	s.logger.Debugw("published video track")
